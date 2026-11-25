@@ -47,9 +47,9 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.Handle("/app/", http.StripPrefix("/app", apiCfg.middlewareMetricsInc(handlerFileServer))) //
-	mux.HandleFunc("GET /healthz", handlerReadiness)
-	mux.HandleFunc("GET /metrics", apiCfg.handlerRequestCount)
-	mux.HandleFunc("POST /reset", apiCfg.handlerResetHits)
+	mux.HandleFunc("GET /api/healthz", handlerReadiness)
+	mux.HandleFunc("GET /api/metrics", apiCfg.handlerRequestCount)
+	mux.HandleFunc("POST /api/reset", apiCfg.handlerResetHits)
 
 	fileserver := &http.Server{
 		Addr:    ":" + port,
