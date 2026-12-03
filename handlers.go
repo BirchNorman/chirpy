@@ -1,0 +1,107 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+
+	"github.com/BirchNorman/chirpy/internal/database"
+	_ "github.com/lib/pq"
+)
+
+func handlerReadiness(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte(http.StatusText(http.StatusOK)))
+}
+
+func (cfg *apiConfig) handlerRequestCount(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	x := cfg.fileserverHits.Load()
+	HTML := fmt.Sprintf(`
+	<html>
+  		<body>
+    		<h1>Welcome, Chirpy Admin</h1>
+    		<p>Chirpy has been visited %d times!</p>
+  		</body>
+	</html>
+	`, x)
+	fmt.Fprint(w, HTML)
+}
+
+func (cfg *apiConfig) handlerResetHits(w http.ResponseWriter, r *http.Request) {
+	if cfg.platform != "dev" {
+		respondWithError(w, http.StatusForbidden, "Reset is only allowed for dev platform", nil)
+		return
+	}
+	cfg.fileserverHits.Swap(0)
+	cfg.dbQueries.DeleteUsers(r.Context())
+}
+
+func (cfg *apiConfig) middlewareMetricsInc(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cfg.fileserverHits.Add(1)
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (cfg *apiConfig) handlerValidateChirp(w http.ResponseWriter, r *http.Request) {
+
+	decoder := json.NewDecoder(r.Body)
+	post := Post{}
+	err := decoder.Decode(&post)
+
+	if len(post.Body) > 140 {
+		respondWithError(w, 400, "Chirp is too long", err)
+		return
+	}
+
+	cleanBody := cleanBody(post.Body)
+	post.Body = cleanBody
+
+	chirpParams := database.CreateChirpParams{
+		Body:   post.Body,
+		UserID: post.UserID,
+	}
+
+	chirpDatabase, err := cfg.dbQueries.CreateChirp(r.Context(), chirpParams)
+
+	chirpMain := Chirp{
+		ID:        chirpDatabase.ID,
+		CreatedAt: chirpDatabase.CreatedAt,
+		UpdatedAt: chirpDatabase.UpdatedAt,
+		Body:      chirpDatabase.Body,
+		UserID:    chirpDatabase.UserID,
+	}
+
+	respondWithJSON(w, 200, chirpMain)
+}
+
+func (cfg *apiConfig) handlerUser(w http.ResponseWriter, r *http.Request) {
+
+	decoder := json.NewDecoder(r.Body)
+	email := Email{}
+	err := decoder.Decode(&email)
+	if err != nil {
+		log.Printf("handlerUser Decode error: %v", err)
+	}
+
+	userDatabase, err := cfg.dbQueries.CreateUser(r.Context(), email.Email)
+	if err != nil {
+		log.Printf("handlerUser CreateUser error: %v", err)
+	}
+
+	userMain := User{
+		ID:        userDatabase.ID,
+		CreatedAt: userDatabase.CreatedAt,
+		UpdatedAt: userDatabase.UpdatedAt,
+		Email:     userDatabase.Email,
+	}
+
+	respondWithJSON(w, 201, userMain)
+}
+
+func (cfg *apiConfig) handlerChirps(w http.ResponseWriter, r *http.Request) {
+
+}
