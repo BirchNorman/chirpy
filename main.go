@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
+	"strings"
 	"sync/atomic"
 )
 
@@ -44,20 +46,49 @@ func (cfg *apiConfig) middlewareMetricsInc(next http.Handler) http.Handler {
 }
 
 func handlerValidateChirp(w http.ResponseWriter, req *http.Request) {
-	type respBody struct {
+	type Chirp struct {
 		Body string `json:"body"`
+	}
+	type CleanChirp struct {
+		CleanedBody string `json:"cleaned_body"`
 	}
 
 	decoder := json.NewDecoder(req.Body)
-	resp := respBody{}
-	err := decoder.Decode(&resp)
+	chirp := Chirp{}
+	err := decoder.Decode(&chirp)
+	chirpBody := chirp.Body
 
-	if len(resp.Body) > 140 {
+	if len(chirpBody) > 140 {
 		respondWithError(w, 400, "Chirp is too long", err)
 		return
 	}
-	respondWithJSON(w, 200, true)
 
+	cleanWords := cleanBody(chirpBody)
+
+	cleanChirp := CleanChirp{
+		CleanedBody: strings.Join(cleanWords, " "),
+	}
+
+	respondWithJSON(w, 200, cleanChirp)
+}
+
+func cleanBody(chirpBody string) (cleanWords []string) {
+
+	profaneWords := []string{"kerfuffle", "sharbert", "fornax"}
+	cleanWords = []string{}
+
+	words := strings.Split(chirpBody, " ")
+	for _, word := range words {
+		lowerWord := strings.ToLower(word)
+		profane := slices.Contains(profaneWords, lowerWord)
+		if profane == true {
+			cleanWords = append(cleanWords, "****")
+		} else {
+			cleanWords = append(cleanWords, word)
+		}
+	}
+
+	return cleanWords
 }
 
 func respondWithError(w http.ResponseWriter, code int, msg string, err error) {
@@ -76,13 +107,8 @@ func respondWithError(w http.ResponseWriter, code int, msg string, err error) {
 	log.Printf("Error: %s", err)
 }
 
-func respondWithJSON(w http.ResponseWriter, code int, valid bool) {
-	type Valid struct {
-		Valid bool `json:"valid"`
-	}
-	resp := Valid{
-		Valid: valid,
-	}
+func respondWithJSON(w http.ResponseWriter, code int, payload interface{}) {
+	resp := payload
 	JSON, err := json.Marshal(&resp)
 	if err != nil {
 		log.Printf("Error marshalling JSON: %s", err)
