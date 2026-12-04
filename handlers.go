@@ -46,7 +46,7 @@ func (cfg *apiConfig) middlewareMetricsInc(next http.Handler) http.Handler {
 	})
 }
 
-func (cfg *apiConfig) handlerValidateChirp(w http.ResponseWriter, r *http.Request) {
+func (cfg *apiConfig) handlerChirps(w http.ResponseWriter, r *http.Request) {
 
 	decoder := json.NewDecoder(r.Body)
 	post := Post{}
@@ -75,7 +75,7 @@ func (cfg *apiConfig) handlerValidateChirp(w http.ResponseWriter, r *http.Reques
 		UserID:    chirpDatabase.UserID,
 	}
 
-	respondWithJSON(w, 200, chirpMain)
+	respondWithJSON(w, 201, chirpMain)
 }
 
 func (cfg *apiConfig) handlerUser(w http.ResponseWriter, r *http.Request) {
@@ -100,8 +100,4 @@ func (cfg *apiConfig) handlerUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondWithJSON(w, 201, userMain)
-}
-
-func (cfg *apiConfig) handlerChirps(w http.ResponseWriter, r *http.Request) {
-
 }
