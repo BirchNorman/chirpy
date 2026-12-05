@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -100,4 +101,28 @@ func (cfg *apiConfig) handlerUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondWithJSON(w, 201, userMain)
+}
+
+func (cfg *apiConfig) handlerGetAllChirps(w http.ResponseWriter, r *http.Request) {
+	chirpsDatabase, err := cfg.dbQueries.GetAllChirps(context.Background())
+	if err != nil {
+		log.Printf("handlerGetAllChirps GetAllChirps error: %v", err)
+	}
+
+	chirpsMain := make([]Chirp, len(chirpsDatabase))
+
+	for i, chirpDatabase := range chirpsDatabase {
+		chirpMain := Chirp{
+			ID:        chirpDatabase.ID,
+			CreatedAt: chirpDatabase.CreatedAt,
+			UpdatedAt: chirpDatabase.UpdatedAt,
+			Body:      chirpDatabase.Body,
+			UserID:    chirpDatabase.UserID,
+		}
+
+		chirpsMain[i] = chirpMain
+	}
+
+	respondWithJSON(w, 200, chirpsMain)
+
 }
