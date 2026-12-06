@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 
 	"github.com/BirchNorman/chirpy/internal/database"
+	"github.com/google/uuid"
 	_ "github.com/lib/pq"
 )
 
@@ -33,7 +35,7 @@ func (cfg *apiConfig) handlerRequestCount(w http.ResponseWriter, r *http.Request
 
 func (cfg *apiConfig) handlerResetHits(w http.ResponseWriter, r *http.Request) {
 	if cfg.platform != "dev" {
-		respondWithError(w, http.StatusForbidden, "Reset is only allowed for dev platform", nil)
+		respondWithError(w, http.StatusForbidden, "reset is only allowed for dev platform", nil)
 		return
 	}
 	cfg.fileserverHits.Swap(0)
@@ -54,7 +56,7 @@ func (cfg *apiConfig) handlerChirps(w http.ResponseWriter, r *http.Request) {
 	err := decoder.Decode(&post)
 
 	if len(post.Body) > 140 {
-		respondWithError(w, 400, "Chirp is too long", err)
+		respondWithError(w, 400, "chirp is too long", err)
 		return
 	}
 
@@ -90,7 +92,7 @@ func (cfg *apiConfig) handlerUser(w http.ResponseWriter, r *http.Request) {
 
 	userDatabase, err := cfg.dbQueries.CreateUser(r.Context(), email.Email)
 	if err != nil {
-		log.Printf("handlerUser CreateUser error: %v", err)
+		log.Fatalf("handlerUser CreateUser error: %v", err)
 	}
 
 	userMain := User{
@@ -106,7 +108,7 @@ func (cfg *apiConfig) handlerUser(w http.ResponseWriter, r *http.Request) {
 func (cfg *apiConfig) handlerGetAllChirps(w http.ResponseWriter, r *http.Request) {
 	chirpsDatabase, err := cfg.dbQueries.GetAllChirps(context.Background())
 	if err != nil {
-		log.Printf("handlerGetAllChirps GetAllChirps error: %v", err)
+		log.Fatalf("handlerGetAllChirps GetAllChirps error: %v", err)
 	}
 
 	chirpsMain := make([]Chirp, len(chirpsDatabase))
@@ -125,4 +127,30 @@ func (cfg *apiConfig) handlerGetAllChirps(w http.ResponseWriter, r *http.Request
 
 	respondWithJSON(w, 200, chirpsMain)
 
+}
+
+func (cfg *apiConfig) handlerGetChirp(w http.ResponseWriter, r *http.Request) {
+	chirpIDString := r.PathValue("chirpID")
+	chirpIDUUID, err := uuid.Parse(chirpIDString)
+	if err != nil {
+		log.Fatalf("handlerGetChirp Parse error: %v", err)
+	}
+	chirpDatabase, err := cfg.dbQueries.GetChirp(context.Background(), chirpIDUUID)
+	if err != nil {
+		if strings.Contains(err.Error(), "sql: no rows in result set") == true {
+			respondWithError(w, 404, "chirp not found", nil)
+			return
+		}
+		log.Fatalf("Error: %v", err)
+	}
+
+	chirpMain := Chirp{
+		ID:        chirpDatabase.ID,
+		CreatedAt: chirpDatabase.CreatedAt,
+		UpdatedAt: chirpDatabase.UpdatedAt,
+		Body:      chirpDatabase.Body,
+		UserID:    chirpDatabase.UserID,
+	}
+
+	respondWithJSON(w, 200, chirpMain)
 }
