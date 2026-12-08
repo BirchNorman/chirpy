@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/BirchNorman/chirpy/internal/auth"
 	"github.com/BirchNorman/chirpy/internal/database"
 	"github.com/google/uuid"
 	_ "github.com/lib/pq"
@@ -81,18 +82,29 @@ func (cfg *apiConfig) handlerChirps(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, 201, chirpMain)
 }
 
-func (cfg *apiConfig) handlerUser(w http.ResponseWriter, r *http.Request) {
+func (cfg *apiConfig) handlerUsers(w http.ResponseWriter, r *http.Request) {
 
 	decoder := json.NewDecoder(r.Body)
-	email := Email{}
-	err := decoder.Decode(&email)
+	login := Login{}
+	err := decoder.Decode(&login)
 	if err != nil {
-		log.Printf("handlerUser Decode error: %v", err)
+		log.Printf("handlerUsers Decode error: %v", err)
 	}
 
-	userDatabase, err := cfg.dbQueries.CreateUser(r.Context(), email.Email)
+	hashedPassword, err := auth.HashPassword(login.Password)
 	if err != nil {
-		log.Fatalf("handlerUser CreateUser error: %v", err)
+		log.Printf("handlerUsers HashPassword error: %v", err)
+	}
+	createUserParams := database.CreateUserParams{
+		HashedPassword: hashedPassword,
+		Email:          login.Email,
+	}
+
+	log.Printf("create: password=%q", login.Password)
+
+	userDatabase, err := cfg.dbQueries.CreateUser(r.Context(), createUserParams)
+	if err != nil {
+		log.Fatalf("handlerUsers CreateUser error: %v", err)
 	}
 
 	userMain := User{
@@ -103,6 +115,41 @@ func (cfg *apiConfig) handlerUser(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondWithJSON(w, 201, userMain)
+}
+
+func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
+
+	decoder := json.NewDecoder(r.Body)
+	login := Login{}
+	err := decoder.Decode(&login)
+	if err != nil {
+		log.Printf("handlerLogin Decode error: %v", err)
+	}
+
+	userDatabase, err := cfg.dbQueries.GetUserByEmail(r.Context(), login.Email)
+	if err != nil {
+		respondWithError(w, 401, "Incorrect email or password", nil) // Unauthorised
+		return
+	}
+
+	log.Printf("login: password=%q hash=%q", login.Password, userDatabase.HashedPassword)
+
+	match, err := auth.CheckPasswordHash(login.Password, userDatabase.HashedPassword)
+	if err != nil || !match {
+		respondWithError(w, 401, "Incorrect email or password", nil) // Unauthorised
+		return
+	}
+
+	if match == true {
+		userMain := User{
+			ID:        userDatabase.ID,
+			CreatedAt: userDatabase.CreatedAt,
+			UpdatedAt: userDatabase.UpdatedAt,
+			Email:     userDatabase.Email,
+		}
+
+		respondWithJSON(w, 200, userMain)
+	}
 }
 
 func (cfg *apiConfig) handlerGetAllChirps(w http.ResponseWriter, r *http.Request) {
