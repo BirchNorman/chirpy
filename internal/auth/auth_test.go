@@ -1,16 +1,36 @@
 package auth
 
 import (
+	"fmt"
 	"testing"
+	"time"
+
+	"github.com/google/uuid"
 )
 
-func TestAuth(t *testing.T) {
+func TestHash(t *testing.T) {
 	hash, err := HashPassword("123456")
 	if err != nil {
-		t.Errorf("TestAuth HashPassword error: %v", err)
+		t.Errorf("TestHash HashPassword error: %v", err)
 	}
 	CheckPasswordHash("123456", hash)
 	if err != nil {
-		t.Errorf("TestAuth CheckPassword error: %v", err)
+		t.Errorf("TestHash CheckPassword error: %v", err)
 	}
+}
+
+func TestJWT(t *testing.T) {
+	userID := uuid.New()
+	tokenSecret := "Secret"
+	expiresIn := time.Hour
+
+	tokenString, err := MakeJWT(userID, tokenSecret, expiresIn)
+	if err != nil {
+		t.Errorf("TestJWT MakeJWT error: %v", err)
+	}
+	userID, err = ValidateJWT(tokenString, tokenSecret)
+	if err != nil {
+		t.Errorf("TestJWT ValidateJWT error: %v", err)
+	}
+	fmt.Print(userID)
 }
