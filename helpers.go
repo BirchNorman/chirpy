@@ -19,6 +19,7 @@ func respondWithError(w http.ResponseWriter, code int, msg string, err error) {
 	if err != nil {
 		log.Printf("Error marshalling JSON: %s", err)
 	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(code)
 	w.Write(JSON)
 }
@@ -29,6 +30,7 @@ func respondWithJSON(w http.ResponseWriter, code int, payload interface{}) {
 	if err != nil {
 		log.Fatalf("Error marshalling JSON: %s", err)
 	}
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(code)
 	w.Write(JSON)
 }

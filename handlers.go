@@ -7,6 +7,7 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/BirchNorman/chirpy/internal/auth"
 	"github.com/BirchNorman/chirpy/internal/database"
@@ -56,8 +57,21 @@ func (cfg *apiConfig) handlerChirps(w http.ResponseWriter, r *http.Request) {
 	post := Post{}
 	err := decoder.Decode(&post)
 
+	tokenString, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		log.Fatalf("handlerChirps GetBearerToken error: %v", err)
+	}
+
+	userID, err := auth.ValidateJWT(tokenString, cfg.tokenSecret)
+	if err != nil {
+		respondWithError(w, 401, "JWT is invalid", nil) // Unauthorized
+		return
+	}
+
+	log.Print(userID)
+
 	if len(post.Body) > 140 {
-		respondWithError(w, 400, "chirp is too long", err)
+		respondWithError(w, 400, "chirp is too long", nil)
 		return
 	}
 
@@ -66,10 +80,13 @@ func (cfg *apiConfig) handlerChirps(w http.ResponseWriter, r *http.Request) {
 
 	chirpParams := database.CreateChirpParams{
 		Body:   post.Body,
-		UserID: post.UserID,
+		UserID: userID,
 	}
 
 	chirpDatabase, err := cfg.dbQueries.CreateChirp(r.Context(), chirpParams)
+	if err != nil {
+		log.Fatalf("handlerChirps CreateChirp error: %v", err)
+	}
 
 	chirpMain := Chirp{
 		ID:        chirpDatabase.ID,
@@ -95,12 +112,13 @@ func (cfg *apiConfig) handlerUsers(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("handlerUsers HashPassword error: %v", err)
 	}
+
 	createUserParams := database.CreateUserParams{
 		HashedPassword: hashedPassword,
 		Email:          login.Email,
 	}
 
-	log.Printf("create: password=%q", login.Password)
+	// log.Printf("create: password=%q", login.Password)
 
 	userDatabase, err := cfg.dbQueries.CreateUser(r.Context(), createUserParams)
 	if err != nil {
@@ -123,7 +141,7 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 	login := Login{}
 	err := decoder.Decode(&login)
 	if err != nil {
-		log.Printf("handlerLogin Decode error: %v", err)
+		log.Fatalf("handlerLogin Decode error: %v", err)
 	}
 
 	userDatabase, err := cfg.dbQueries.GetUserByEmail(r.Context(), login.Email)
@@ -132,7 +150,7 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("login: password=%q hash=%q", login.Password, userDatabase.HashedPassword)
+	// log.Printf("login: password=%q hash=%q", login.Password, userDatabase.HashedPassword)
 
 	match, err := auth.CheckPasswordHash(login.Password, userDatabase.HashedPassword)
 	if err != nil || !match {
@@ -141,11 +159,23 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if match == true {
+
+		expiresInSeconds := login.ExpiresInSeconds
+		if expiresInSeconds == 0 || login.ExpiresInSeconds > time.Hour {
+			hour := time.Hour
+			expiresInSeconds = time.Duration(hour) * time.Second
+		}
+		tokenString, err := auth.MakeJWT(userDatabase.ID, cfg.tokenSecret, expiresInSeconds)
+		if err != nil {
+			log.Fatalf("handlerLogin MakeJWT error: %v", err)
+		}
+
 		userMain := User{
 			ID:        userDatabase.ID,
 			CreatedAt: userDatabase.CreatedAt,
 			UpdatedAt: userDatabase.UpdatedAt,
 			Email:     userDatabase.Email,
+			Token:     tokenString,
 		}
 
 		respondWithJSON(w, 200, userMain)

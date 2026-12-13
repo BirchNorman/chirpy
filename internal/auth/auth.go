@@ -1,8 +1,12 @@
 package auth
 
 import (
+	"errors"
 	"log"
+	"strings"
 	"time"
+
+	"net/http"
 
 	"github.com/alexedwards/argon2id"
 	"github.com/golang-jwt/jwt/v5"
@@ -38,12 +42,12 @@ func MakeJWT(userID uuid.UUID, tokenSecret string, expiresIn time.Duration) (str
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(expiresIn)),
 		Subject:   userID.String(),
 	})
-	JWT, err := token.SignedString([]byte(tokenSecret))
+	tokenString, err := token.SignedString([]byte(tokenSecret))
 	if err != nil {
 		return "", err
 	}
 
-	return JWT, nil
+	return tokenString, nil
 }
 
 func ValidateJWT(tokenString, tokenSecret string) (uuid.UUID, error) {
@@ -67,4 +71,16 @@ func ValidateJWT(tokenString, tokenSecret string) (uuid.UUID, error) {
 	}
 
 	return userIDUUID, nil
+}
+
+func GetBearerToken(headers http.Header) (string, error) {
+	bearerToken := headers.Values("Authorization")
+	if bearerToken == nil {
+		return "", errors.New("header doesn't exist")
+	}
+
+	token := bearerToken[0]
+	token = strings.TrimPrefix(token, "Bearer")
+	token = strings.TrimSpace(token)
+	return token, nil
 }

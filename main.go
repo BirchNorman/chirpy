@@ -16,6 +16,7 @@ type apiConfig struct {
 	fileserverHits atomic.Int32
 	dbQueries      *database.Queries
 	platform       string
+	tokenSecret    string
 }
 
 func main() {
@@ -25,11 +26,13 @@ func main() {
 	db, err := sql.Open("postgres", dbURL)
 
 	dBQueries := database.New(db)
+	tokenSecret := os.Getenv("SECRET")
 
 	apiCfg := &apiConfig{
 		fileserverHits: atomic.Int32{},
 		dbQueries:      dBQueries,
 		platform:       "dev",
+		tokenSecret:    tokenSecret,
 	}
 
 	const filepathRoot = "."
