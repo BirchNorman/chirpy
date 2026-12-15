@@ -68,8 +68,6 @@ func (cfg *apiConfig) handlerChirps(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Print(userID)
-
 	if len(post.Body) > 140 {
 		respondWithError(w, 400, "chirp is too long", nil)
 		return
@@ -118,8 +116,6 @@ func (cfg *apiConfig) handlerUsers(w http.ResponseWriter, r *http.Request) {
 		Email:          login.Email,
 	}
 
-	// log.Printf("create: password=%q", login.Password)
-
 	userDatabase, err := cfg.dbQueries.CreateUser(r.Context(), createUserParams)
 	if err != nil {
 		log.Fatalf("handlerUsers CreateUser error: %v", err)
@@ -150,8 +146,6 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// log.Printf("login: password=%q hash=%q", login.Password, userDatabase.HashedPassword)
-
 	match, err := auth.CheckPasswordHash(login.Password, userDatabase.HashedPassword)
 	if err != nil || !match {
 		respondWithError(w, 401, "Incorrect email or password", nil) // Unauthorised
@@ -160,22 +154,31 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 
 	if match == true {
 
-		expiresInSeconds := login.ExpiresInSeconds
-		if expiresInSeconds == 0 || login.ExpiresInSeconds > time.Hour {
-			hour := time.Hour
-			expiresInSeconds = time.Duration(hour) * time.Second
-		}
-		tokenString, err := auth.MakeJWT(userDatabase.ID, cfg.tokenSecret, expiresInSeconds)
+		tokenString, err := auth.MakeJWT(userDatabase.ID, cfg.tokenSecret)
 		if err != nil {
 			log.Fatalf("handlerLogin MakeJWT error: %v", err)
 		}
 
+		refreshToken := auth.MakeRefreshToken()
+		expiresAt := time.Now().AddDate(0, 0, 60)
+
+		storeRefreshTokenParams := database.StoreRefreshTokenParams{
+			Token:     refreshToken,
+			CreatedAt: time.Now(),
+			UpdatedAt: time.Now(),
+			UserID:    userDatabase.ID,
+			ExpiresAt: expiresAt,
+		}
+
+		cfg.dbQueries.StoreRefreshToken(r.Context(), storeRefreshTokenParams)
+
 		userMain := User{
-			ID:        userDatabase.ID,
-			CreatedAt: userDatabase.CreatedAt,
-			UpdatedAt: userDatabase.UpdatedAt,
-			Email:     userDatabase.Email,
-			Token:     tokenString,
+			ID:           userDatabase.ID,
+			CreatedAt:    userDatabase.CreatedAt,
+			UpdatedAt:    userDatabase.UpdatedAt,
+			Email:        userDatabase.Email,
+			Token:        tokenString,
+			RefreshToken: refreshToken,
 		}
 
 		respondWithJSON(w, 200, userMain)

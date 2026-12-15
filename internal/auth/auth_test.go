@@ -1,10 +1,8 @@
 package auth
 
 import (
-	"fmt"
 	"net/http"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -23,9 +21,8 @@ func TestHash(t *testing.T) {
 func TestJWT(t *testing.T) {
 	userID := uuid.New()
 	tokenSecret := "Secret"
-	expiresIn := time.Hour
 
-	tokenString, err := MakeJWT(userID, tokenSecret, expiresIn)
+	tokenString, err := MakeJWT(userID, tokenSecret)
 	if err != nil {
 		t.Errorf("TestJWT MakeJWT error: %v", err)
 	}
@@ -33,7 +30,6 @@ func TestJWT(t *testing.T) {
 	if err != nil {
 		t.Errorf("TestJWT ValidateJWT error: %v", err)
 	}
-	fmt.Print(userID)
 }
 
 func TestGetBearerToken(t *testing.T) {

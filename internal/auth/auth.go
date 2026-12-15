@@ -2,10 +2,11 @@ package auth
 
 import (
 	"errors"
-	"log"
 	"strings"
 	"time"
 
+	"crypto/rand"
+	"encoding/hex"
 	"net/http"
 
 	"github.com/alexedwards/argon2id"
@@ -30,16 +31,15 @@ func CheckPasswordHash(password, hash string) (bool, error) {
 		return false, err
 	}
 
-	log.Print(match)
 	return match, nil
 }
 
-func MakeJWT(userID uuid.UUID, tokenSecret string, expiresIn time.Duration) (string, error) {
+func MakeJWT(userID uuid.UUID, tokenSecret string) (string, error) {
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
 		Issuer:    "chirpy-access",
 		IssuedAt:  jwt.NewNumericDate(time.Now()),
-		ExpiresAt: jwt.NewNumericDate(time.Now().Add(expiresIn)),
+		ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
 		Subject:   userID.String(),
 	})
 	tokenString, err := token.SignedString([]byte(tokenSecret))
@@ -83,4 +83,11 @@ func GetBearerToken(headers http.Header) (string, error) {
 	token = strings.TrimPrefix(token, "Bearer")
 	token = strings.TrimSpace(token)
 	return token, nil
+}
+
+func MakeRefreshToken() string {
+	randomData := make([]byte, 32)
+	rand.Read(randomData)
+	hexString := hex.EncodeToString(randomData)
+	return hexString
 }
