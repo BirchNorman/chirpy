@@ -36,3 +36,7 @@ type Login struct {
 	Email            string        `json:"email"`
 	ExpiresInSeconds time.Duration `json:"expires_in_seconds"`
 }
+
+type Token struct {
+	Token string `json:"token"`
+}

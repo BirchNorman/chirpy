@@ -74,13 +74,12 @@ func ValidateJWT(tokenString, tokenSecret string) (uuid.UUID, error) {
 }
 
 func GetBearerToken(headers http.Header) (string, error) {
-	bearerToken := headers.Values("Authorization")
-	if bearerToken == nil {
+	bearerToken := headers.Get("Authorization")
+	if bearerToken == "" {
 		return "", errors.New("header doesn't exist")
 	}
 
-	token := bearerToken[0]
-	token = strings.TrimPrefix(token, "Bearer")
+	token := strings.TrimPrefix(bearerToken, "Bearer")
 	token = strings.TrimSpace(token)
 	return token, nil
 }

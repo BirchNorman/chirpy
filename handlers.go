@@ -1,7 +1,7 @@
 package main
 
 import (
-	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -186,7 +186,7 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (cfg *apiConfig) handlerGetAllChirps(w http.ResponseWriter, r *http.Request) {
-	chirpsDatabase, err := cfg.dbQueries.GetAllChirps(context.Background())
+	chirpsDatabase, err := cfg.dbQueries.GetAllChirps(r.Context())
 	if err != nil {
 		log.Fatalf("handlerGetAllChirps GetAllChirps error: %v", err)
 	}
@@ -215,7 +215,7 @@ func (cfg *apiConfig) handlerGetChirp(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Fatalf("handlerGetChirp Parse error: %v", err)
 	}
-	chirpDatabase, err := cfg.dbQueries.GetChirp(context.Background(), chirpIDUUID)
+	chirpDatabase, err := cfg.dbQueries.GetChirp(r.Context(), chirpIDUUID)
 	if err != nil {
 		if strings.Contains(err.Error(), "sql: no rows in result set") == true {
 			respondWithError(w, 404, "chirp not found", nil)
@@ -233,4 +233,58 @@ func (cfg *apiConfig) handlerGetChirp(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondWithJSON(w, 200, chirpMain)
+}
+
+func (cfg *apiConfig) handlerRefresh(w http.ResponseWriter, r *http.Request) {
+
+	bearerToken, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		log.Fatalf("handlerRefresh GetBearerToken error: %v", err)
+	}
+
+	refreshToken, err := cfg.dbQueries.GetRefreshToken(r.Context(), bearerToken)
+	if err != nil || refreshToken.RevokedAt.Valid == true || refreshToken.ExpiresAt.Before(time.Now()) == true {
+		respondWithError(w, 401, "refresh token is nonexistent, expired or revoked", nil)
+		return
+	}
+
+	userID, err := cfg.dbQueries.GetUserFromRefreshToken(r.Context(), refreshToken.Token)
+	if err != nil {
+		log.Fatalf("handlerRefresh GetUserFromRefreshToken error: %v", err)
+	}
+
+	tokenString, err := auth.MakeJWT(userID, cfg.tokenSecret)
+	if err != nil {
+		log.Fatalf("handlerRefresh MakeJWT error: %v", err)
+	}
+
+	tokenMain := Token{
+		Token: tokenString,
+	}
+
+	respondWithJSON(w, 200, tokenMain)
+}
+
+func (cfg *apiConfig) handlerRevoke(w http.ResponseWriter, r *http.Request) {
+
+	bearerToken, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		log.Fatalf("handlerRevoke GetBearerToken error: %v", err)
+	}
+
+	revokeTokenParams := database.RevokeTokenParams{
+		RevokedAt: sql.NullTime{
+			Time:  time.Now(),
+			Valid: true,
+		},
+		UpdatedAt: time.Now(),
+		Token:     bearerToken,
+	}
+
+	err = cfg.dbQueries.RevokeToken(r.Context(), revokeTokenParams)
+	if err != nil {
+		log.Fatalf("handlerRevoke RevokeToken error: %v", err)
+	}
+
+	w.WriteHeader(204) // Request successful but no body content
 }
