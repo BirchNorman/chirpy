@@ -288,3 +288,60 @@ func (cfg *apiConfig) handlerRevoke(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(204) // Request successful but no body content
 }
+
+func (cfg *apiConfig) handlerUpdateUser(w http.ResponseWriter, r *http.Request) {
+
+	tokenString, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		respondWithError(w, 401, "access token is malformed or missing", nil)
+		return
+	}
+	userID, err := auth.ValidateJWT(tokenString, cfg.tokenSecret)
+	if err != nil {
+		respondWithError(w, 401, "access token is malformed or missing", nil)
+		return
+	}
+
+	decoder := json.NewDecoder(r.Body)
+	login := Login{}
+	err = decoder.Decode(&login)
+	if err != nil {
+		log.Fatalf("handlerUpdateUser Decode error: %v", err)
+	}
+
+	user, err := cfg.dbQueries.GetUserByID(r.Context(), userID)
+	if err != nil {
+		log.Fatalf("handlerUpdateUser GetUserByEmail error: %v", err)
+	}
+
+	hash, err := auth.HashPassword(login.Password)
+	if err != nil {
+		log.Fatalf("handlerUpdateUser HashPassword error: %v", err)
+	}
+
+	if login.Password == "" || login.Email == "" || hash == user.HashedPassword || login.Email == user.Email {
+		log.Fatalf("a new password and email is required")
+	}
+
+	updateUserParams := database.UpdateUserParams{
+		HashedPassword: hash,
+		Email:          login.Email,
+		UpdatedAt:      time.Now(),
+		ID:             userID,
+	}
+
+	userDatabase, err := cfg.dbQueries.UpdateUser(r.Context(), updateUserParams)
+	if err != nil {
+		log.Fatalf("handlerUpdateUser UpdateUser error: %v", err)
+	}
+
+	userMain := User{
+		ID:        userDatabase.ID,
+		CreatedAt: userDatabase.CreatedAt,
+		UpdatedAt: userDatabase.UpdatedAt,
+		Email:     userDatabase.Email,
+	} // tokens?
+
+	respondWithJSON(w, 200, userMain)
+
+}
