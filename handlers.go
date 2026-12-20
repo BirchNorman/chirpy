@@ -311,7 +311,7 @@ func (cfg *apiConfig) handlerUpdateUser(w http.ResponseWriter, r *http.Request) 
 
 	user, err := cfg.dbQueries.GetUserByID(r.Context(), userID)
 	if err != nil {
-		log.Fatalf("handlerUpdateUser GetUserByEmail error: %v", err)
+		log.Fatalf("handlerUpdateUser GetUserByID error: %v", err)
 	}
 
 	hash, err := auth.HashPassword(login.Password)
@@ -340,8 +340,50 @@ func (cfg *apiConfig) handlerUpdateUser(w http.ResponseWriter, r *http.Request) 
 		CreatedAt: userDatabase.CreatedAt,
 		UpdatedAt: userDatabase.UpdatedAt,
 		Email:     userDatabase.Email,
-	} // tokens?
+	}
 
 	respondWithJSON(w, 200, userMain)
+}
 
+func (cfg *apiConfig) handlerDelete(w http.ResponseWriter, r *http.Request) {
+
+	decoder := json.NewDecoder(r.Body)
+	login := Login{}
+	decoder.Decode(&login)
+
+	tokenString, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		respondWithError(w, 401, "access token is malformed or missing", nil)
+		return
+	}
+	userID, err := auth.ValidateJWT(tokenString, cfg.tokenSecret)
+	if err != nil {
+		respondWithError(w, 401, "access token is malformed or missing", nil)
+		return
+	}
+
+	chirpIDString := r.PathValue("chirpID")
+	chirpIDUUID, err := uuid.Parse(chirpIDString)
+	if err != nil {
+		log.Fatalf("handlerDelete Parse error: %v", err)
+	}
+	chirpDatabase, err := cfg.dbQueries.GetChirp(r.Context(), chirpIDUUID)
+	if err != nil {
+		if strings.Contains(err.Error(), "sql: no rows in result set") == true {
+			respondWithError(w, 404, "chirp not found", nil)
+			return
+		}
+		log.Fatalf("Error: %v", err)
+	}
+	if userID != chirpDatabase.UserID {
+		respondWithError(w, 403, "forbidden", nil)
+		return
+	}
+
+	err = cfg.dbQueries.DeleteChirp(r.Context(), chirpDatabase.ID)
+	if err != nil {
+		log.Fatalf("handlerDelete DeleteChirp error: %v", err)
+	}
+
+	respondWithJSON(w, 204, "chirp sucessfully deleted")
 }
