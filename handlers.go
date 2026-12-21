@@ -122,10 +122,11 @@ func (cfg *apiConfig) handlerUsers(w http.ResponseWriter, r *http.Request) {
 	}
 
 	userMain := User{
-		ID:        userDatabase.ID,
-		CreatedAt: userDatabase.CreatedAt,
-		UpdatedAt: userDatabase.UpdatedAt,
-		Email:     userDatabase.Email,
+		ID:          userDatabase.ID,
+		CreatedAt:   userDatabase.CreatedAt,
+		UpdatedAt:   userDatabase.UpdatedAt,
+		Email:       userDatabase.Email,
+		IsChirpyRed: userDatabase.IsChirpyRed.Bool,
 	}
 
 	respondWithJSON(w, 201, userMain)
@@ -179,6 +180,7 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 			Email:        userDatabase.Email,
 			Token:        tokenString,
 			RefreshToken: refreshToken,
+			IsChirpyRed:  userDatabase.IsChirpyRed.Bool,
 		}
 
 		respondWithJSON(w, 200, userMain)
@@ -336,10 +338,11 @@ func (cfg *apiConfig) handlerUpdateUser(w http.ResponseWriter, r *http.Request) 
 	}
 
 	userMain := User{
-		ID:        userDatabase.ID,
-		CreatedAt: userDatabase.CreatedAt,
-		UpdatedAt: userDatabase.UpdatedAt,
-		Email:     userDatabase.Email,
+		ID:          userDatabase.ID,
+		CreatedAt:   userDatabase.CreatedAt,
+		UpdatedAt:   userDatabase.UpdatedAt,
+		Email:       userDatabase.Email,
+		IsChirpyRed: userDatabase.IsChirpyRed.Bool,
 	}
 
 	respondWithJSON(w, 200, userMain)
@@ -386,4 +389,26 @@ func (cfg *apiConfig) handlerDelete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	respondWithJSON(w, 204, "chirp sucessfully deleted")
+}
+
+func (cfg *apiConfig) handlerPolkaWebhooks(w http.ResponseWriter, r *http.Request) {
+
+	decoder := json.NewDecoder(r.Body)
+	upgradeRequest := UpgradeRequest{}
+	err := decoder.Decode(&upgradeRequest)
+	if err != nil {
+		log.Fatalf("handlerPolkaWebhooks Decode error: %v", err)
+	}
+
+	if upgradeRequest.Event != "user.upgraded" {
+		respondWithJSON(w, 204, "event must be user.upgraded")
+		return
+	}
+
+	err = cfg.dbQueries.UpgradeByID(r.Context(), upgradeRequest.Data.UserID)
+	if err != nil {
+		respondWithError(w, 404, "user not found", nil) //
+	}
+
+	respondWithJSON(w, 204, "")
 }

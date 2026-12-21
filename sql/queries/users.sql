@@ -15,3 +15,6 @@ RETURNING *;
 
 -- name: GetUserByID :one
 SELECT * FROM users WHERE id = $1;
+
+-- name: UpgradeByID :exec
+UPDATE users SET is_chirpy_red = true WHERE id = $1;
