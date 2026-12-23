@@ -81,6 +81,7 @@ func GetBearerToken(headers http.Header) (string, error) {
 
 	token := strings.TrimPrefix(bearerToken, "Bearer")
 	token = strings.TrimSpace(token)
+
 	return token, nil
 }
 
@@ -88,5 +89,18 @@ func MakeRefreshToken() string {
 	randomData := make([]byte, 32)
 	rand.Read(randomData)
 	hexString := hex.EncodeToString(randomData)
+
 	return hexString
+}
+
+func GetAPIKey(headers http.Header) (string, error) {
+	apiKey := headers.Get("Authorization")
+	if apiKey == "" {
+		return "", errors.New("header doesn't exist")
+	}
+
+	key := strings.TrimPrefix(apiKey, "ApiKey")
+	key = strings.TrimSpace(key)
+
+	return key, nil
 }

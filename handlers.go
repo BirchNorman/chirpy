@@ -393,9 +393,15 @@ func (cfg *apiConfig) handlerDelete(w http.ResponseWriter, r *http.Request) {
 
 func (cfg *apiConfig) handlerPolkaWebhooks(w http.ResponseWriter, r *http.Request) {
 
+	apiKey, err := auth.GetAPIKey(r.Header)
+	if err != nil || apiKey != cfg.polkaKey {
+		respondWithError(w, 401, "API key is unauthorized", nil)
+		return
+	}
+
 	decoder := json.NewDecoder(r.Body)
 	upgradeRequest := UpgradeRequest{}
-	err := decoder.Decode(&upgradeRequest)
+	err = decoder.Decode(&upgradeRequest)
 	if err != nil {
 		log.Fatalf("handlerPolkaWebhooks Decode error: %v", err)
 	}

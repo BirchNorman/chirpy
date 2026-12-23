@@ -17,6 +17,7 @@ type apiConfig struct {
 	dbQueries      *database.Queries
 	platform       string
 	tokenSecret    string
+	polkaKey       string
 }
 
 func main() {
@@ -27,12 +28,14 @@ func main() {
 
 	dBQueries := database.New(db)
 	tokenSecret := os.Getenv("SECRET")
+	polkaKey := os.Getenv("POLKA_KEY")
 
 	apiCfg := &apiConfig{
 		fileserverHits: atomic.Int32{},
 		dbQueries:      dBQueries,
 		platform:       "dev",
 		tokenSecret:    tokenSecret,
+		polkaKey:       polkaKey,
 	}
 
 	const filepathRoot = "."
