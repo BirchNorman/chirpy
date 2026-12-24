@@ -52,7 +52,6 @@ func (cfg *apiConfig) middlewareMetricsInc(next http.Handler) http.Handler {
 }
 
 func (cfg *apiConfig) handlerChirps(w http.ResponseWriter, r *http.Request) {
-
 	decoder := json.NewDecoder(r.Body)
 	post := Post{}
 	err := decoder.Decode(&post)
@@ -188,9 +187,24 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (cfg *apiConfig) handlerGetAllChirps(w http.ResponseWriter, r *http.Request) {
-	chirpsDatabase, err := cfg.dbQueries.GetAllChirps(r.Context())
-	if err != nil {
-		log.Fatalf("handlerGetAllChirps GetAllChirps error: %v", err)
+	s := r.URL.Query().Get("author_id")
+	chirpsDatabase := []database.Chirp{}
+	if s != "" {
+		userID, err := uuid.Parse(s)
+		if err != nil {
+			log.Fatalf("handlerGetAllChirps Parse error: %v", err)
+		}
+		authorChirpsDatabase, err := cfg.dbQueries.GetChirpsForAuthor(r.Context(), userID)
+		if err != nil {
+			log.Fatalf("handlerGetAllChirps GetChirpsForAuthor error: %v", err)
+		}
+		chirpsDatabase = authorChirpsDatabase
+	} else {
+		allChirpsDatabase, err := cfg.dbQueries.GetAllChirps(r.Context())
+		if err != nil {
+			log.Fatalf("handlerGetAllChirps GetAllChirps error: %v", err)
+		}
+		chirpsDatabase = allChirpsDatabase
 	}
 
 	chirpsMain := make([]Chirp, len(chirpsDatabase))
@@ -208,7 +222,6 @@ func (cfg *apiConfig) handlerGetAllChirps(w http.ResponseWriter, r *http.Request
 	}
 
 	respondWithJSON(w, 200, chirpsMain)
-
 }
 
 func (cfg *apiConfig) handlerGetChirp(w http.ResponseWriter, r *http.Request) {
