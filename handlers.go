@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -187,10 +188,11 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (cfg *apiConfig) handlerGetAllChirps(w http.ResponseWriter, r *http.Request) {
-	s := r.URL.Query().Get("author_id")
+	author_id := r.URL.Query().Get("author_id")
+	sort_value := r.URL.Query().Get("sort")
 	chirpsDatabase := []database.Chirp{}
-	if s != "" {
-		userID, err := uuid.Parse(s)
+	if author_id != "" {
+		userID, err := uuid.Parse(author_id)
 		if err != nil {
 			log.Fatalf("handlerGetAllChirps Parse error: %v", err)
 		}
@@ -219,6 +221,12 @@ func (cfg *apiConfig) handlerGetAllChirps(w http.ResponseWriter, r *http.Request
 		}
 
 		chirpsMain[i] = chirpMain
+	}
+
+	if sort_value != "desc" {
+		sort.Slice(chirpsMain, func(i, j int) bool { return chirpsMain[i].CreatedAt.Before(chirpsMain[j].CreatedAt) })
+	} else {
+		sort.Slice(chirpsMain, func(i, j int) bool { return chirpsMain[i].CreatedAt.After(chirpsMain[j].CreatedAt) })
 	}
 
 	respondWithJSON(w, 200, chirpsMain)
